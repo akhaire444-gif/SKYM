@@ -69,17 +69,14 @@ test.describe("Public Site, Accessibility & Responsive Checks", () => {
 });
 
 test.describe("B2B Workflows & Security", () => {
-  test("blocks /admin on web (404) and enforces auth + noindex on separate admin app", async ({
+  test("enforces auth + noindex on /admin and /api/v1/admin/*", async ({
     page,
     request,
   }) => {
-    const webAdminRes = await request.get("http://127.0.0.1:3000/admin");
-    expect(webAdminRes.status()).toBe(404);
+    await page.goto("http://127.0.0.1:3000/admin");
+    await expect(page).toHaveURL(/127\.0\.0\.1:3000\/login\?as=admin/);
 
-    await page.goto("http://127.0.0.1:3001/");
-    await expect(page).toHaveURL(/127\.0\.0\.1:3001\/login/);
-
-    const apiRes = await request.get("http://127.0.0.1:3001/api/admin/products");
+    const apiRes = await request.get("http://127.0.0.1:3000/api/v1/admin/products");
     expect(apiRes.status()).toBe(401);
     expect(apiRes.headers()["x-robots-tag"]).toContain("noindex");
   });
@@ -131,23 +128,23 @@ test.describe("B2B Workflows & Security", () => {
     await page.goto("/my-enquiries");
     await expect(page.getByText(enqRef)).toBeVisible();
 
-    // Customer cannot sign in to admin app (port 3001)
-    await page.goto("http://127.0.0.1:3001/login");
+    // Customer cannot sign in to admin console (/admin/login)
+    await page.goto("http://127.0.0.1:3000/admin/login");
     await page.getByLabel("Admin Email").fill(uniqueEmail);
     await page.getByLabel("Password").fill("BuyerPass!2026");
     await page.getByRole("button", { name: "Sign In to Console" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
 
-    // Sign in as Admin on separate admin app (port 3001)
+    // Sign in as Admin on /admin/login
     await page.getByLabel("Admin Email").fill(process.env.ADMIN_SEED_EMAIL || "admin@skym.local");
     await page.getByLabel("Password").fill(process.env.ADMIN_SEED_PASSWORD || "SkymAdmin!2026Dev");
     await page.getByRole("button", { name: "Sign In to Console" }).click();
 
-    await expect(page).toHaveURL("http://127.0.0.1:3001/");
+    await expect(page).toHaveURL("http://127.0.0.1:3000/admin");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "admin_dashboard_1280.png") });
 
     // Admin creates a new product family (DRAFT so public counts stay 49)
-    await page.goto("http://127.0.0.1:3001/products/new");
+    await page.goto("http://127.0.0.1:3000/admin/products/new");
     const testSlug = `qa-test-caster-${Date.now()}`;
     await page.getByLabel("Publication status").selectOption("DRAFT");
     await page.locator("input").nth(0).fill("QA Verification Caster");
@@ -155,13 +152,13 @@ test.describe("B2B Workflows & Security", () => {
     await page.locator("textarea").first().fill("Temporary QA verification caster entry.");
     await page.getByPlaceholder("Internal SKU").or(page.locator("table input").first()).fill("QA-001");
     await page.getByRole("button", { name: "Save Changes" }).click();
-    await expect(page).toHaveURL(/127\.0\.0\.1:3001\/products\/[a-z0-9]+/i);
+    await expect(page).toHaveURL(/127\.0\.0\.1:3000\/admin\/products\/[a-z0-9]+/i);
 
     // Admin opens customer enquiry and converts to quotation
-    await page.goto("http://127.0.0.1:3001/enquiries");
+    await page.goto("http://127.0.0.1:3000/admin/enquiries");
     await page.getByRole("row", { name: new RegExp(enqRef) }).getByRole("link", { name: "Open" }).click();
     await page.getByRole("button", { name: "Convert to Quotation" }).click();
-    await expect(page).toHaveURL(/127\.0\.0\.1:3001\/quotations\/[a-z0-9]+/i);
+    await expect(page).toHaveURL(/127\.0\.0\.1:3000\/admin\/quotations\/[a-z0-9]+/i);
 
     // Set unit price and mark SENT
     const priceInput = page.getByLabel("Unit price").first();
@@ -173,7 +170,7 @@ test.describe("B2B Workflows & Security", () => {
     // Download Quotation PDF and verify PDF bytes
     const pdfHref = await page.getByRole("link", { name: "Download PDF" }).getAttribute("href");
     expect(pdfHref).toBeTruthy();
-    const pdfResp = await page.request.get(`http://127.0.0.1:3001${pdfHref!}`);
+    const pdfResp = await page.request.get(`http://127.0.0.1:3000${pdfHref!}`);
     expect(pdfResp.status()).toBe(200);
     expect(pdfResp.headers()["content-type"]).toContain("application/pdf");
     const pdfBytes = await pdfResp.body();
