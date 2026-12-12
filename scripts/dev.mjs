@@ -1,12 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { startGateway } from "./gateway.mjs";
+import { startGateway } from "../gateway/gateway.mjs";
 
-function loadRootEnv() {
-  const rootEnv = path.resolve(process.cwd(), ".env");
-  if (!fs.existsSync(rootEnv)) return;
-  for (const rawLine of fs.readFileSync(rootEnv, "utf-8").split(/\r?\n/)) {
+function loadEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  for (const rawLine of fs.readFileSync(filePath, "utf-8").split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
     const eq = line.indexOf("=");
@@ -22,26 +21,33 @@ function loadRootEnv() {
   }
 }
 
-loadRootEnv();
+loadEnvFile(path.resolve(process.cwd(), ".env"));
+loadEnvFile(path.resolve(process.cwd(), "backend", ".env"));
 
 if (process.env.NODE_ENV === "production" && process.env.DEMO_MODE === "true") {
   console.error("FATAL: Refusing to start with DEMO_MODE=true when NODE_ENV=production.");
   process.exit(1);
 }
 
+const backendProc = spawn(
+  "corepack",
+  ["pnpm", "--filter", "@skym/backend", "dev"],
+  { stdio: "inherit", shell: true }
+);
+
 const webProc = spawn(
   "corepack",
-  ["pnpm", "--filter", "@skym/web", "exec", "next", "dev", "-H", "127.0.0.1", "-p", "3002"],
+  ["pnpm", "--filter", "@skym/web", "dev"],
   { stdio: "inherit", shell: true }
 );
 
 const adminProc = spawn(
   "corepack",
-  ["pnpm", "--filter", "@skym/admin", "exec", "next", "dev", "-H", "127.0.0.1", "-p", "3001"],
+  ["pnpm", "--filter", "@skym/admin", "dev"],
   { stdio: "inherit", shell: true }
 );
 
-const children = [webProc, adminProc];
+const children = [backendProc, webProc, adminProc];
 
 function shutdown() {
   for (const child of children) {
@@ -56,7 +62,7 @@ process.on("SIGTERM", shutdown);
 for (const child of children) {
   child.on("exit", (code) => {
     if (code && code !== 0) {
-      console.error(`Upstream app exited with code ${code}`);
+      console.error(`Upstream process exited with code ${code}`);
       shutdown();
     }
   });
@@ -75,13 +81,14 @@ async function waitForUrl(url) {
   return false;
 }
 
-const [webReady, adminReady] = await Promise.all([
+const [backendReady, webReady, adminReady] = await Promise.all([
+  waitForUrl("http://127.0.0.1:4000/api/v1/public/health"),
   waitForUrl("http://127.0.0.1:3002/"),
   waitForUrl("http://127.0.0.1:3001/admin/login"),
 ]);
 
-if (!webReady || !adminReady) {
-  console.error("Timed out waiting for web/admin dev servers.");
+if (!backendReady || !webReady || !adminReady) {
+  console.error("Timed out waiting for backend/web/admin dev servers.");
   shutdown();
 }
 

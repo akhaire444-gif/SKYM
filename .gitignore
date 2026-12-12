@@ -10,6 +10,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
+backend/uploads/
 **/public/uploads/
 *.tsbuildinfo
 next-env.d.ts

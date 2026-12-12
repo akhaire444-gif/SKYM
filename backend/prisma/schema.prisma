@@ -1,0 +1,309 @@
+// Prisma schema — SQLite for local dev, PostgreSQL-compatible types & relations.
+// To deploy on PostgreSQL, update `provider = "postgresql"` and set `DATABASE_URL`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum ProductSection {
+  PU_COMPONENTS
+  CASTERS_WHEELS_TROLLEYS
+}
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum VariantType {
+  SWIVEL
+  FIXED
+  BRAKE
+  THREAD_SWIVEL
+  THREAD_BRAKE
+  STEM
+  WHEEL
+  OTHER
+}
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+}
+
+enum EnquiryType {
+  QUOTE
+  CUSTOM_DEVELOPMENT
+  GENERAL
+}
+
+enum EnquiryStatus {
+  NEW
+  IN_REVIEW
+  QUOTED
+  CLOSED
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  name        String
+  description String     @default("")
+  parentId    String?
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree")
+  order       Int        @default(0)
+  products    Product[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Series {
+  id       String    @id @default(cuid())
+  code     String    @unique
+  name     String
+  products Product[]
+}
+
+model Product {
+  id             String         @id @default(cuid())
+  slug           String         @unique
+  name           String
+  seriesId       String?
+  series         Series?        @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  seriesTags     Json
+  categoryId     String
+  category       Category       @relation(fields: [categoryId], references: [id])
+  section        ProductSection @default(CASTERS_WHEELS_TROLLEYS)
+  description    String
+  features       Json
+  applications   Json
+  warrantyBadge  Boolean        @default(false)
+  sourcePage     Int
+  status         ProductStatus  @default(PUBLISHED)
+  seoTitle       String?
+  seoDescription String?
+  images         ProductImage[]
+  specColumns    SpecColumn[]
+  variants       Variant[]
+  enquiryItems   EnquiryItem[]
+  cartItems      QuoteCartItem[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([categoryId])
+  @@index([seriesId])
+  @@index([status])
+}
+
+model ProductImage {
+  id            String  @id @default(cuid())
+  productId     String
+  product       Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url           String
+  alt           String
+  order         Int     @default(0)
+  isPlaceholder Boolean @default(false)
+
+  @@index([productId])
+}
+
+model SpecColumn {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  key       String
+  label     String
+  unit      String  @default("")
+  order     Int     @default(0)
+
+  @@unique([productId, key])
+  @@index([productId])
+}
+
+model Variant {
+  id                String          @id @default(cuid())
+  productId         String
+  product           Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  uniqueKey         String          @unique
+  sku               String
+  printedCode       String?
+  codeIsGenerated   Boolean         @default(false)
+  type              VariantType     @default(SWIVEL)
+  wheelMaterial     String          @default("")
+  wheelDiameterMm   Int?
+  loadKg            Int?
+  specs             Json
+  rawSpecs          Json
+  needsVerification Boolean         @default(false)
+  verificationNote  String?
+  enquiryItems      EnquiryItem[]
+  quotationLines    QuotationLine[]
+  cartItems         QuoteCartItem[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([productId])
+  @@index([sku])
+  @@index([loadKg])
+  @@index([wheelDiameterMm])
+  @@index([type])
+}
+
+model User {
+  id               String          @id @default(cuid())
+  name             String
+  email            String          @unique
+  phone            String?
+  company          String?
+  city             String?
+  passwordHash     String
+  role             UserRole        @default(CUSTOMER)
+  isDemo           Boolean         @default(false)
+  totpEnabled      Boolean         @default(false)
+  totpSecret       String          @default("")
+  failedLoginCount Int             @default(0)
+  lockedUntil      DateTime?
+  enquiries        Enquiry[]
+  cartItems        QuoteCartItem[]
+  auditLogs        AuditLog[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model QuoteCartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String?
+  variant   Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  qty       Int      @default(1)
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Enquiry {
+  id            String        @id @default(cuid())
+  ref           String        @unique
+  type          EnquiryType   @default(QUOTE)
+  status        EnquiryStatus @default(NEW)
+  isDemo        Boolean       @default(false)
+  userId        String?
+  user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  contactName   String
+  companyName   String        @default("")
+  phone         String
+  email         String        @default("")
+  city          String        @default("")
+  message       String        @default("")
+  files         Json
+  internalNotes String        @default("")
+  items         EnquiryItem[]
+  quotations    Quotation[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model EnquiryItem {
+  id        String   @id @default(cuid())
+  enquiryId String
+  enquiry   Enquiry  @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String?
+  variant   Variant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  qty       Int      @default(1)
+  note      String   @default("")
+
+  @@index([enquiryId])
+}
+
+model Quotation {
+  id              String          @id @default(cuid())
+  ref             String          @unique
+  enquiryId       String?
+  enquiry         Enquiry?        @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
+  customerName    String
+  customerCompany String          @default("")
+  customerPhone   String          @default("")
+  customerEmail   String          @default("")
+  customerCity    String          @default("")
+  status          QuotationStatus @default(DRAFT)
+  isDemo          Boolean         @default(false)
+  validUntil      DateTime?
+  gstRate         Float           @default(18)
+  notes           String          @default("")
+  lines           QuotationLine[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([enquiryId])
+  @@index([status])
+}
+
+model QuotationLine {
+  id          String    @id @default(cuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  variantId   String?
+  variant     Variant?  @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  sku         String
+  description String
+  qty         Int       @default(1)
+  unitPrice   Float     @default(0)
+  order       Int       @default(0)
+
+  @@index([quotationId])
+}
+
+model CompanySettings {
+  id                    String   @id @default(cuid())
+  singletonKey          String   @unique @default("default")
+  companyName           String   @default("SKYM TECH SOLUTIONS")
+  subtitle              String   @default("Engineering • Trading • Consultancy")
+  motto                 String   @default("Innovate • Integrate • Elevate")
+  slogan                String   @default("Go Easy – Move Easy")
+  address               String   @default("Survey No. 15/2, Gulve Wasti, Opp. Goodwill Chemicals, Bhosari, Haveli, Pune – 411039")
+  puMobile              String   @default("7083999044")
+  castersMobile         String   @default("9226728199")
+  email                 String   @default("")
+  gstin                 String   @default("")
+  logoUrl               String   @default("/brand/skym-logo.webp")
+  defaultGstRate        Float    @default(18)
+  quotationTerms        String   @default("")
+  adminTwoFactorEnabled Boolean  @default(false)
+  updatedAt             DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String
+  summary    String
+  metadata   Json
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

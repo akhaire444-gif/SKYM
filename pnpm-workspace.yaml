@@ -1,6 +1,9 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - "backend"
+  - "frontend/web"
+  - "frontend/admin"
+  - "frontend/shared/*"
+  - "gateway"
 
 allowBuilds:
   "@prisma/client": true

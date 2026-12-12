@@ -1,14 +1,26 @@
 import http from "node:http";
 import net from "node:net";
+import { pathToFileURL } from "node:url";
 
 const PUBLIC_PORT = Number(process.env.PORT || 3000);
 const WEB_HOST = "127.0.0.1";
 const WEB_PORT = Number(process.env.WEB_INTERNAL_PORT || 3002);
 const ADMIN_HOST = "127.0.0.1";
 const ADMIN_PORT = Number(process.env.ADMIN_INTERNAL_PORT || 3001);
+const BACKEND_HOST = "127.0.0.1";
+const BACKEND_PORT = Number(process.env.BACKEND_INTERNAL_PORT || 4000);
 
-function pickTarget(url = "/") {
-  if (url === "/admin" || url.startsWith("/admin/") || url.startsWith("/admin?")) {
+export function pickTarget(url = "/") {
+  const pathname = url.split("?")[0] || "/";
+  if (
+    pathname === "/api" ||
+    pathname.startsWith("/api/") ||
+    pathname === "/files" ||
+    pathname.startsWith("/files/")
+  ) {
+    return { host: BACKEND_HOST, port: BACKEND_PORT };
+  }
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     return { host: ADMIN_HOST, port: ADMIN_PORT };
   }
   return { host: WEB_HOST, port: WEB_PORT };
@@ -37,8 +49,10 @@ export function startGateway() {
       (proxyRes) => {
         const outHeaders = { ...proxyRes.headers };
         if (typeof outHeaders.location === "string") {
-          outHeaders.location = outHeaders.location
-            .replace(/^https?:\/\/(127\.0\.0\.1|localhost):(3001|3002)/i, `http://${incomingHost}`);
+          outHeaders.location = outHeaders.location.replace(
+            /^https?:\/\/(127\.0\.0\.1|localhost):(3001|3002|4000)/i,
+            `http://${incomingHost}`
+          );
         }
         res.writeHead(proxyRes.statusCode || 502, outHeaders);
         proxyRes.pipe(res, { end: true });
@@ -77,5 +91,11 @@ export function startGateway() {
 
   return new Promise((resolve) => {
     server.listen(PUBLIC_PORT, () => resolve(server));
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  startGateway().then(() => {
+    console.log(`Gateway listening on http://localhost:${PUBLIC_PORT}`);
   });
 }
