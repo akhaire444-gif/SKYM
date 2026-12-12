@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #F5F4F0;
+  --bg-surface: #FFFFFF;
+  --bg-well: #ECEAE4;
+  --border-rule: #D8D5CD;
+  --navy: #07223F;
+  --navy-hover: #0A315B;
+  --orange: #EE682B;
+  --orange-hover: #D6551C;
+  --ink: #0E1726;
+  --ink-muted: #4A5568;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--ink);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    font-family: var(--font-ibm-plex-sans), sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-space-grotesk), sans-serif;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: #EE682B;
+    color: #FFFFFF;
+  }
+
+  input, textarea, select {
+    caret-color: #EE682B;
+  }
+
+  :focus-visible {
+    outline: 2px solid #EE682B;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums-lining {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+**/.next/
+.next/
+out/
+dist/
+**/dev.db
+**/dev.db-journal
+**/.env
+**/.env.local
+coverage/
+playwright-report/
+test-results/
+**/public/uploads/
+*.tsbuildinfo
+next-env.d.ts

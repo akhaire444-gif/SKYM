@@ -1,0 +1,31 @@
+{
+  "name": "skym-tech-solutions",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "corepack pnpm --filter @skym/web dev",
+    "dev:admin": "corepack pnpm --filter @skym/admin dev",
+    "build": "corepack pnpm --filter @skym/db db:generate && corepack pnpm --filter @skym/web build && corepack pnpm --filter @skym/admin build",
+    "start": "node scripts/start.mjs",
+    "lint": "corepack pnpm --filter @skym/web lint && corepack pnpm --filter @skym/admin lint",
+    "typecheck": "corepack pnpm --filter @skym/db typecheck && corepack pnpm --filter @skym/catalogue typecheck && corepack pnpm --filter @skym/pdf typecheck && corepack pnpm --filter @skym/web typecheck && corepack pnpm --filter @skym/admin typecheck",
+    "db:generate": "corepack pnpm --filter @skym/db db:generate",
+    "db:push": "corepack pnpm --filter @skym/db db:push",
+    "db:migrate": "corepack pnpm --filter @skym/db db:migrate",
+    "db:seed": "corepack pnpm --filter @skym/db db:seed",
+    "db:seed:demo": "corepack pnpm --filter @skym/db db:seed:demo",
+    "db:demo:clear": "corepack pnpm --filter @skym/db db:demo:clear",
+    "dev:fresh": "corepack pnpm db:seed && corepack pnpm db:seed:demo && corepack pnpm dev",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.21",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4"
+  }
+}

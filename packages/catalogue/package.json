@@ -1,0 +1,25 @@
+{
+  "name": "@skym/catalogue",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/catalogue-schema.ts",
+    "./admin-schemas": "./src/admin-schemas.ts",
+    "./constants": "./src/constants.ts",
+    "./queries": "./src/queries.ts",
+    "./rate-limit": "./src/rate-limit.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@skym/db": "workspace:*",
+    "zod": "^3.25.32"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
